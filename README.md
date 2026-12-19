@@ -12,7 +12,7 @@ Université de Rennes
 
 **Accès rapide au projet**
 
-[📄 Version HTML](Projet_biostat_SAN_Beining.html) | [💻 Code source R Markdown](Projet_biostat_SAN_Beining.Rmd)
+[📄 Consulter le notebook en ligne](https://beiningsan.github.io/Modeles-Statistiques-en-Sante/Projet_biostat_SAN_Beining.html) | [💻 Code source R Markdown](Projet_biostat_SAN_Beining.Rmd)
 
 ---
 
@@ -80,7 +80,8 @@ les symptômes légers.
 | Fichier | Description |
 |:--------|:------------|
 | [Notebook R Markdown](Projet_biostat_SAN_Beining.Rmd) | Code source et analyse statistique |
-| [Version HTML](Projet_biostat_SAN_Beining.html) | Notebook avec les résultats et les graphiques |
+| [Version HTML](https://beiningsan.github.io/Modeles-Statistiques-en-Sante/Projet_biostat_SAN_Beining.html) | Consultation en ligne du notebook avec les résultats et les graphiques |
+
 
 ## 7. Références
 
