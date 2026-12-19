@@ -12,7 +12,8 @@ Université de Rennes
 
 **Accès rapide au projet**
 
-[📄 Consulter le notebook en ligne](https://beiningsan.github.io/Modeles-Statistiques-en-Sante/Projet_biostat_SAN_Beining.html)
+[📄 Version HTML](Projet_biostat_SAN_Beining.html) | [💻 Code source R Markdown](Projet_biostat_SAN_Beining.Rmd)
+
 ---
 
 ## 1. Objectif du projet
