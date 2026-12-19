@@ -1,0 +1,547 @@
+---
+title: "Association entre l’apport alimentaire en sucres totaux et les symptômes dépressifs chez les adultes : données NHANES 2017–2018."
+author: "SAN Beining"
+date: "2026-12-09"
+lang: fr
+output: html_document
+editor_options: 
+  markdown: 
+    wrap: 72
+---
+
+# Association entre l’apport en sucres totaux et les symptômes dépressifs
+
+## Introduction
+
+Nous étudions l’association entre la consommation de sucres totaux et
+les symptômes dépressifs chez les adultes de NHANES 2017–2018.
+
+Les symptômes sont mesurés par le questionnaire PHQ-9, puis regroupés en
+trois catégories : minimaux, légers et modérés à sévères.
+
+Nous utilisons une régression logistique multinomiale. L’âge, le sexe et
+l’éducation sont inclus comme facteurs de confusion potentiels. L’apport
+énergétique total est ajouté pour tenir compte de la quantité globale
+d’énergie consommée.
+
+Le choix des sucres s’appuie sur l’étude de Zhang et al. (2024), citée
+dans le sujet. Nous utilisons ici les sucres totaux (DR1TSUGR), et non
+uniquement les sucres ajoutés.
+
+Le PHQ-9 est retenu comme mesure standardisée des symptômes. L’âge, le
+sexe et l’éducation peuvent être liés aux habitudes alimentaires et aux
+symptômes dépressifs.
+
+## Partie 1 — Importation des données
+
+Nous importons trois tables avec le package nhanesA : DEMO_J
+(caractéristiques individuelles), DPQ_J (questionnaire PHQ-9) et
+DR1TOT_J (apports alimentaires du premier jour).
+
+```{r message=FALSE, warning=FALSE}
+# Charger les packages
+library(nhanesA)
+library(dplyr)
+
+# Importer les trois tables NHANES 2017-2018
+demo <- nhanes("DEMO_J", translated = FALSE)
+dpq  <- nhanes("DPQ_J", translated = FALSE)
+diet <- nhanes("DR1TOT_J", translated = FALSE)
+
+# Vérifier les dimensions
+dim(demo)
+dim(dpq)
+dim(diet)
+```
+
+## Partie 2 — Fusion des données
+
+Les tables sont fusionnées à partir de l’identifiant SEQN. Les
+informations absentes restent codées NA.
+
+```{r}
+donnees <- demo %>%
+  left_join(dpq, by = "SEQN") %>%
+  left_join(diet, by = "SEQN")
+
+dim(donnees)
+```
+
+## Partie 3 — Préparation des données
+
+### 3.1 Sélection de la population adulte
+
+Nous retenons les participants âgés de 20 ans ou plus, car la variable
+d’éducation DMDEDUC2 concerne cette population.
+
+```{r}
+# Sélectionner les participants âgés de 20 ans ou plus
+donnees_adultes <- donnees %>%
+  filter(RIDAGEYR >= 20)
+
+nrow(donnees_adultes)
+```
+
+### 3.2 Sélection des variables
+
+Nous conservons les variables du modèle, les neuf items du PHQ-9 et les
+indicateurs de qualité alimentaire et du plan de sondage.
+
+```{r}
+donnees_adultes <- donnees_adultes %>%
+  select(
+    SEQN, RIDAGEYR, RIAGENDR, DMDEDUC2,
+    DPQ010:DPQ090,
+    DR1TSUGR, DR1TKCAL, DR1DRSTZ,
+    WTMEC2YR, WTDRD1, SDMVSTRA, SDMVPSU
+  )
+
+dim(donnees_adultes)
+```
+
+### 3.3 Sélection des données alimentaires fiables
+
+Nous retenons les rappels alimentaires complets et fiables (DR1DRSTZ =
+1), avec WTMEC2YR et WTDRD1 strictement positifs.
+
+Les participants dont les données alimentaires sont manquantes sont
+exclus de l’analyse. En revanche, ceux dont l’apport en sucres est égal
+à 0 g/j sont conservés, sous réserve de satisfaire aux autres critères
+de sélection.
+
+**Exemple :**
+
+| Participant | Apport en sucres (g/j) | Décision |
+|:------------|:----------------------:|:---------|
+| A           |          100           | Conservé |
+| B           |           0            | Conservé |
+| C           |           NA           | Exclu    |
+
+```{r}
+donnees_valides <- donnees_adultes %>%
+  filter(
+    WTMEC2YR > 0,
+    DR1DRSTZ == 1,
+    WTDRD1 > 0
+  )
+
+nrow(donnees_valides)
+```
+
+### 3.4 Construction du score PHQ-9
+
+Les codes 7 et 9 sont remplacés par NA. Le score PHQ-9 est la somme des
+neuf réponses, chacune comprise entre 0 et 3. Il varie de 0 à 27 et
+n’est calculé que si les neuf réponses sont disponibles.
+
+```{r}
+phq <- donnees_valides %>%
+  select(DPQ010:DPQ090)
+
+phq[phq == 7 | phq == 9] <- NA
+
+donnees_valides$phq9 <- rowSums(phq, na.rm = FALSE)
+
+summary(donnees_valides$phq9)
+```
+
+### 3.5 Catégorisation des symptômes dépressifs
+
+Le score est regroupé en trois catégories : minimaux (0–4), légers (5–9)
+et modérés à sévères (10–27).
+
+```{r}
+donnees_valides$depression <- cut(
+  donnees_valides$phq9,
+  breaks = c(-1, 4, 9, 27),
+  labels = c("Minimaux", "Legers", "Moderes a severes")
+)
+
+table(donnees_valides$depression, useNA = "ifany")
+```
+
+### 3.6 Recodage des variables explicatives
+
+Le sexe et l’éducation sont transformés en facteurs. Les codes
+d’éducation 7 et 9 deviennent des valeurs manquantes.
+
+```{r}
+donnees_valides$sexe <- factor(
+  donnees_valides$RIAGENDR,
+  levels = c(1, 2),
+  labels = c("Homme", "Femme")
+)
+
+donnees_valides$education <- factor(
+  donnees_valides$DMDEDUC2,
+  levels = 1:5,
+  labels = c(
+    "Moins de 9e annee",
+    "9e-11e annee",
+    "Lycee/GED",
+    "Etudes superieures ou AA",
+    "Diplome universitaire"
+  )
+)
+
+table(donnees_valides$sexe, useNA = "ifany")
+table(donnees_valides$education, useNA = "ifany")
+```
+
+### 3.7 Constitution de l’échantillon d’analyse
+
+Nous excluons les observations incomplètes pour les variables du modèle.
+Les apports en sucres doivent être non négatifs et les apports
+énergétiques strictement positifs.
+
+```{r}
+donnees_finales <- donnees_valides %>%
+  filter(
+    !is.na(depression),
+    !is.na(sexe),
+    !is.na(education),
+    !is.na(DR1TSUGR),
+    !is.na(DR1TKCAL),
+    DR1TSUGR >= 0,
+    DR1TKCAL > 0
+  )
+
+nrow(donnees_finales)
+table(donnees_finales$depression)
+```
+
+## Partie 4 — Statistiques descriptives
+
+### 4.1 Répartition des symptômes dépressifs
+
+Après nettoyage, notre échantillon comprend 4538 participants.
+
+```{r}
+effectifs <- table(donnees_finales$depression)
+
+pourcentages <- round(prop.table(effectifs) * 100, 1)
+
+cbind(Effectif = effectifs, Pourcentage = pourcentages)
+
+```
+
+### 4.2 Description des variables quantitatives
+
+Nous présentons les médianes de l’âge (années), des sucres (g/j) et de
+l’apport énergétique (kcal/j) selon les symptômes dépressifs.
+
+```{r}
+tableau_quantitatif <- donnees_finales %>%
+  group_by(depression) %>%
+  summarise(
+    Age_median = median(RIDAGEYR),
+    Sucres_medians = round(median(DR1TSUGR), 1),
+    Energie_mediane = round(median(DR1TKCAL), 1)
+  )
+
+tableau_quantitatif
+```
+
+Les âges médians sont proches entre les groupes. Le groupe présentant
+des symptômes modérés à sévères a la médiane de sucres la plus élevée et
+la médiane d’énergie la plus faible.
+
+### 4.3 Description des variables qualitatives
+
+Les pourcentages sont calculés au sein de chaque catégorie de symptômes.
+
+```{r}
+tableau_sexe <- table(
+  Sexe = donnees_finales$sexe,
+  Depression = donnees_finales$depression
+)
+
+tableau_sexe
+
+pourcentages_sexe <- round(
+  prop.table(tableau_sexe, margin = 2) * 100, 1
+)
+
+pourcentages_sexe
+
+```
+
+```{r}
+tableau_education <- table(
+  Education = donnees_finales$education,
+  Depression = donnees_finales$depression
+)
+
+tableau_education
+
+pourcentages_education <- round(
+  prop.table(tableau_education, margin = 2) * 100, 1
+)
+
+pourcentages_education
+```
+
+Les femmes sont davantage représentées dans les groupes présentant plus
+de symptômes. À l’inverse, la proportion de diplômés universitaires
+diminue avec la sévérité des symptômes.
+
+Le tableau suivant résume les caractéristiques des participants selon
+les trois catégories de symptômes. Les valeurs sont des médianes pour
+les variables quantitatives et des effectifs pour le sexe et
+l’éducation.
+
+```{r}
+tableau_recapitulatif <- rbind(
+  Effectif = as.character(effectifs),
+  t(tableau_quantitatif[, -1]),
+  tableau_sexe,
+  tableau_education
+)
+
+colnames(tableau_recapitulatif) <- levels(donnees_finales$depression)
+
+knitr::kable(tableau_recapitulatif)
+```
+
+## Partie 5 — Régression logistique multinomiale
+
+On note $Y$ la variable représentant les symptômes dépressifs :
+
+- $Y=0$ : symptômes minimaux (référence) ;
+- $Y=1$ : symptômes légers ;
+- $Y=2$ : symptômes modérés à sévères.
+
+On note $p_k$ la probabilité d’appartenir à la catégorie $k$ pour un
+individu donné, et $S$ son apport en sucres (g/j).
+
+**Modèle non ajusté**
+
+$$
+\log\left(\frac{p_k}{p_0}\right)
+= \alpha_k + \beta_k S,
+\qquad k=1,2.
+$$
+
+**Modèle ajusté**
+
+$$
+\log\left(\frac{p_k}{p_0}\right)
+= \alpha_k + \beta_k S
++ \sum_{j=1}^{7} \gamma_{kj} Z_j,
+\qquad k=1,2.
+$$
+
+Les sept variables d’ajustement sont définies comme suit :
+
+| Variable | Description                      |
+|:---------|:---------------------------------|
+| $Z_1$    | Âge                              |
+| $Z_2$    | Sexe (0 = Homme, 1 = Femme)      |
+| $Z_3$    | 9e–11e année                     |
+| $Z_4$    | Lycée/GED                        |
+| $Z_5$    | Études supérieures ou diplôme AA |
+| $Z_6$    | Diplôme universitaire            |
+| $Z_7$    | Apport énergétique total         |
+
+Le codage du niveau d’éducation est le suivant :
+
+| Éducation                | $Z_3$ | $Z_4$ | $Z_5$ | $Z_6$ |
+|:-------------------------|:-----:|:-----:|:-----:|:-----:|
+| Moins de 9e année        |   0   |   0   |   0   |   0   |
+| 9e–11e année             |   1   |   0   |   0   |   0   |
+| Lycée/GED                |   0   |   1   |   0   |   0   |
+| Études supérieures ou AA |   0   |   0   |   1   |   0   |
+| Diplôme universitaire    |   0   |   0   |   0   |   1   |
+
+La première catégorie est prise comme référence.
+
+On obtient donc $1+1+4+1=7$ variables d’ajustement.
+
+Le coefficient $\beta_k$ mesure l’association entre les sucres et les
+symptômes de la catégorie $k$, par rapport à la catégorie de référence.
+
+Pour une augmentation de 1 g/j de sucres, toutes choses égales par
+ailleurs, le Relative Risk Ratio (RRR) est donné par :
+
+$$
+RRR_k = \exp(\beta_k).
+$$
+
+### 5.1 Modèle non ajusté
+
+Nous étudions d’abord l’association entre les sucres et les symptômes,
+sans ajouter d’autres variables. La catégorie « Minimaux » est la
+référence. Les RRR correspondent à une augmentation de 1 g/j de sucres.
+
+**Remarque :** Pour un intervalle de confiance bilatéral à 95 %, les 5 %
+restants sont répartis entre les deux extrémités : 2,5 % de chaque côté.
+Les bornes sont donc indiquées par 2,5 % et 97,5 %.
+
+```{r message=FALSE, warning=FALSE}
+library(VGAM)
+
+modele_brut <- vglm(
+  depression ~ DR1TSUGR,
+  family = multinomial(refLevel = "Minimaux"),
+  data = donnees_finales
+)
+
+resultats_bruts <- exp(cbind(
+  RRR = coef(modele_brut),
+  confint(modele_brut)
+))
+
+round(resultats_bruts[c("DR1TSUGR:1", "DR1TSUGR:2"), ], 6)
+```
+
+Les deux intervalles de confiance contiennent 1. Aucune association
+statistiquement significative n’est observée au seuil de 5 %.
+
+### 5.2 Modèle ajusté
+
+Nous ajoutons l’âge, le sexe, le niveau d’éducation et l’apport
+énergétique total pour tenir compte des facteurs de confusion
+potentiels. Les RRR correspondent toujours à une augmentation de 1 g/j
+de sucres.
+
+```{r}
+modele_ajuste <- vglm(
+  depression ~ DR1TSUGR + RIDAGEYR + sexe + education + DR1TKCAL,
+  family = multinomial(refLevel = "Minimaux"),
+  data = donnees_finales
+)
+
+resultats_ajustes <- exp(cbind(
+  RRR = coef(modele_ajuste),
+  confint(modele_ajuste,level = 0.95)
+))
+
+round(resultats_ajustes[c("DR1TSUGR:1", "DR1TSUGR:2"), ], 6)
+```
+
+Après ajustement, l’association n’est pas significative pour les
+symptômes légers. Elle est positive et significative pour les symptômes
+modérés à sévères, comparés aux symptômes minimaux (RRR = 1,001850 ; IC
+à 95 % : [1,000158 ; 1,003545]).
+
+À âge, sexe, éducation et apport énergétique identiques, 1 g/j de sucres
+supplémentaire est associé à une hausse d’environ 0,185 % du rapport des
+probabilités « symptômes modérés à sévères / symptômes minimaux ».
+
+$$
+RRR-1 = 1{,}001850-1 = 0{,}001850 = 0{,}185\,\%.
+$$
+
+### 5.3 Probabilités prédites selon les profils
+
+Nous comparons 20 profils combinant le sexe, l’éducation et deux apports
+en sucres : 50 et 150 g/j. L’âge est fixé à 53 ans et l’apport
+énergétique à 1951 kcal/j, les médianes de l’échantillon. Les
+pourcentages à droite concernent les symptômes modérés à sévères.
+
+```{r, fig.width=13, fig.height=10}
+conditions <- expand.grid(
+  DR1TSUGR = c(50, 150),
+  sexe = levels(donnees_finales$sexe),
+  education = levels(donnees_finales$education)
+)
+
+conditions$sexe <- factor(
+  conditions$sexe,
+  levels = levels(donnees_finales$sexe)
+)
+
+conditions$education <- factor(
+  conditions$education,
+  levels = levels(donnees_finales$education)
+)
+
+conditions$RIDAGEYR <- median(donnees_finales$RIDAGEYR)
+conditions$DR1TKCAL <- median(donnees_finales$DR1TKCAL)
+
+predictions <- predict(
+  modele_ajuste, newdata = conditions, type = "response"
+)
+
+predictions <- predictions[, c(
+  "Minimaux", "Legers", "Moderes a severes"
+)]
+
+ordre <- order(predictions[, "Moderes a severes"])
+pourcentages <- 100 * predictions[ordre, ]
+
+etiquettes <- paste(
+  conditions$sexe,
+  conditions$education,
+  paste0(conditions$DR1TSUGR, " g/j"),
+  sep = " | "
+)
+
+couleurs <- c("#A8CDA8", "#EAC66A", "#CB7777")
+
+ancien_par <- par(no.readonly = TRUE)
+par(mar = c(7, 22, 3, 1))
+
+positions <- barplot(
+  t(pourcentages),
+  horiz = TRUE,
+  names.arg = etiquettes[ordre],
+  col = couleurs,
+  border = NA,
+  las = 1,
+  cex.names = 0.75,
+  xlim = c(0, 115),
+  xaxt = "n",
+  xlab = "Probabilité prédite (%)",
+  main = "Profils et niveaux de symptômes dépressifs"
+)
+
+axis(1, at = seq(0, 100, by = 20))
+
+# À droite : probabilité de symptômes modérés à sévères
+text(
+  x = 102, y = positions,
+  labels = paste0(round(pourcentages[, 3], 1), " %"),
+  pos = 4, cex = 0.75
+)
+
+legend(
+  "bottom",
+  inset = c(0, -0.15),
+  legend = c("Minimaux", "Légers", "Modérés à sévères"),
+  fill = couleurs,
+  horiz = TRUE,
+  bty = "n",
+  xpd = NA
+)
+
+par(ancien_par)
+```
+
+Parmi les profils étudiés, la probabilité prédite de symptômes modérés à
+sévères est la plus élevée chez les femmes ayant un faible niveau
+d’éducation et consommant 150 g/j de sucres. Elle est la plus faible
+chez les hommes diplômés universitaires consommant 50 g/j. L’âge et
+l’apport énergétique sont fixés à leurs médianes.
+
+## Partie 6 — Limites de l’étude
+
+L’analyse est non pondérée et ne tient pas compte du plan de sondage
+complexe de NHANES. Les probabilités de sélection et la structure en
+strates et grappes peuvent influencer les estimations et leurs erreurs
+standards. Pour les données alimentaires du premier jour, une analyse
+pondérée utiliserait WTDRD1, avec SDMVSTRA et SDMVPSU.
+
+L’exclusion des observations incomplètes peut introduire un biais de
+sélection. Un seul rappel alimentaire de 24 heures ne représente pas
+nécessairement les habitudes à long terme. Enfin, les données
+transversales ne permettent pas d’établir une relation causale.
+
+## Partie 7 — Conclusion
+
+Dans cette étude, une consommation plus élevée de sucres totaux est
+associée à des symptômes dépressifs modérés à sévères après ajustement
+sur l’âge, le sexe, le niveau d’éducation et l’apport énergétique total.
+
+Aucune association statistiquement significative n’est observée pour les
+symptômes légers.
