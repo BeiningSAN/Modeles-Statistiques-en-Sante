@@ -82,7 +82,6 @@ les symptômes légers.
 | [Notebook R Markdown](Projet_biostat_SAN_Beining.Rmd) | Code source et analyse statistique |
 | [Version HTML](https://beiningsan.github.io/Modeles-Statistiques-en-Sante/Projet_biostat_SAN_Beining.html) | Consultation en ligne du notebook avec les résultats et les graphiques |
 
-
 ## 7. Références
 
 - [NHANES 2017-2018](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017)
