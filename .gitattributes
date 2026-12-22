@@ -1,2 +1,5 @@
+# Identification des fichiers R Markdown comme code R
 *.Rmd linguist-language=R linguist-detectable=true
+
+# Exclusion des fichiers HTML générés des statistiques
 *.html linguist-generated=true
