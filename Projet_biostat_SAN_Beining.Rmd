@@ -1,13 +1,18 @@
 ---
-title: "Association entre l’apport alimentaire en sucres totaux et les symptômes dépressifs chez les adultes : données NHANES 2017–2018."
-author: "SAN Beining"
+title: "Modèles statistiques en santé"
+subtitle: "Association entre l’apport en sucres totaux et les symptômes dépressifs chez les adultes — NHANES 2017–2018"
+author: "Beining SAN"
 date: "2026-12-09"
 lang: fr
-output: html_document
-editor_options: 
-  markdown: 
-    wrap: 72
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    toc_float: true
+    code_folding: show
+    theme: flatly
 ---
+
 
 # Association entre l’apport en sucres totaux et les symptômes dépressifs
 
@@ -545,3 +550,16 @@ sur l’âge, le sexe, le niveau d’éducation et l’apport énergétique tota
 
 Aucune association statistiquement significative n’est observée pour les
 symptômes légers.
+
+## Références
+
+- Zhang, L., Sun, H., Liu, Z., Yang, J. & Liu, Y. (2024).
+  Association between dietary sugar intake and depression in US adults:
+  a cross-sectional study using data from the National Health and
+  Nutrition Examination Survey 2011–2018.
+  *BMC Psychiatry*, 24, 110.
+  [Article](https://doi.org/10.1186/s12888-024-05531-7)
+
+- National Center for Health Statistics (NCHS).
+  [National Health and Nutrition Examination Survey (NHANES) 2017–2018](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017).
+  
