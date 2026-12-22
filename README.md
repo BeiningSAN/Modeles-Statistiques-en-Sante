@@ -87,3 +87,4 @@ les symptômes légers.
 
 - [NHANES 2017-2018](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017)
 - Zhang et al. (2024). Association between dietary sugar intake and depression in US adults. *BMC Psychiatry*.
+  
