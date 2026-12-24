@@ -3,3 +3,4 @@
 
 # Exclusion des fichiers HTML générés des statistiques
 *.html linguist-generated=true
+
